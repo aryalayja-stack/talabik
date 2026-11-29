@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#171923">
+<title>طلبك بسهولة</title>
+<style>
+:root{--bg:#10121a;--panel:#1b1e2a;--panel2:#242838;--text:#f6f2eb;--muted:#b8bdca;--accent:#d9a86c;--accent2:#f0c58d;--line:#353b4e;--good:#b7d9b2}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#292538 0,#10121a 55%);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;color:var(--text);min-height:100vh;display:flex;justify-content:center;padding:18px}
+main{width:min(100%,520px);display:flex;flex-direction:column;min-height:calc(100vh - 36px)}
+header{text-align:center;padding:22px 12px 18px} .logo{width:54px;height:54px;border-radius:18px;margin:auto auto 12px;background:linear-gradient(145deg,#f0c58d,#a66c3d);display:grid;place-items:center;color:#24180f;font-size:25px;font-weight:800;box-shadow:0 8px 30px #0005}
+h1{font-size:25px;margin:0 0 7px}header p{color:var(--muted);margin:0;font-size:14px;line-height:1.7}
+.progress{height:5px;background:#34394a;border-radius:10px;overflow:hidden;margin:0 4px 18px}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s}
+.chat{background:#191c27;border:1px solid var(--line);border-radius:24px;padding:18px;flex:1;box-shadow:0 18px 55px #0004;display:flex;flex-direction:column}
+.messages{display:flex;flex-direction:column;gap:13px;flex:1}
+.bubble{max-width:92%;padding:13px 15px;border-radius:18px;line-height:1.65;font-size:15px;white-space:pre-wrap}
+.bot{background:var(--panel2);border:1px solid #353b4e;border-bottom-right-radius:5px;align-self:flex-start}
+.user{background:#493a30;border:1px solid #75563b;border-bottom-left-radius:5px;align-self:flex-end}
+.controls{padding-top:18px;display:flex;flex-direction:column;gap:11px}
+input,textarea,select{width:100%;background:#11141d;color:var(--text);border:1px solid #42495d;border-radius:13px;padding:14px;font:inherit;font-size:16px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}textarea{min-height:92px;resize:vertical}
+.actions{display:flex;gap:10px}.btn{border:0;border-radius:13px;padding:13px 17px;font:inherit;font-weight:700;cursor:pointer;flex:1}
+.primary{background:var(--accent);color:#24180f}.secondary{background:#303647;color:var(--text)}
+.small{font-size:12px;color:var(--muted);line-height:1.6;text-align:center}
+.product-card{background:#202536;border:1px solid var(--line);border-radius:15px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.product-card strong{color:var(--accent2);font-size:14px}
+.summary{background:#11141d;border:1px solid #42495d;border-radius:15px;padding:15px;white-space:pre-wrap;line-height:1.85;font-size:14px;user-select:text}
+.hidden{display:none!important}
+footer{text-align:center;color:#8f95a5;font-size:11px;padding:13px}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="logo">✓</div>
+ <h1>طلبك بسهولة</h1>
+ <p>أجيبي عن الأسئلة خطوة بخطوة، وفي النهاية انسخي طلبك وأرسليه لنا عبر إنستغرام.</p>
+</header>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<section class="chat">
+ <div class="messages" id="messages">
+  <div class="bubble bot">أهلاً وسهلاً بكِ 🌷<br>سنجهّز طلبك معاً في خطوات بسيطة. لن تُرسل إجاباتك إلى أي جهة من هذه الصفحة.</div>
+ </div>
+ <div class="controls" id="controls">
+  <button class="btn primary" id="start">لنبدأ</button>
+ </div>
+</section>
+<footer>خصوصيتك مهمة: لا نطلب إنشاء حساب، ولا تُحفظ الإجابات على خادم.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const data={name:"",phone:"",province:"",address:"",products:[],notes:""};
+let step=0, productIndex=0, currentProduct={name:"",qty:""};
+const steps=[
+ {key:"name",q:"ما اسمكِ الكامل؟",placeholder:"اكتبي الاسم الكامل",type:"text"},
+ {key:"phone",q:"ما رقم الهاتف للتواصل؟",placeholder:"07xxxxxxxxx",type:"tel"},
+ {key:"province",q:"في أي محافظة أو منطقة تسكنين؟",placeholder:"مثال: كربلاء",type:"text"},
+ {key:"address",q:"اكتبي عنوان التوصيل بالتفصيل.",placeholder:"المنطقة، أقرب نقطة دالة، الزقاق أو رقم الدار…",type:"textarea"}
+];
+function bubble(text,who="bot"){let d=document.createElement("div");d.className="bubble "+who;d.textContent=text;$("messages").appendChild(d);d.scrollIntoView({behavior:"smooth",block:"nearest"});}
+function progress(n){$("bar").style.width=Math.min(100,Math.max(0,n/8*100))+"%";}
+function field(stepDef, nextLabel="التالي"){
+ $("controls").innerHTML="";
+ let el=document.createElement(stepDef.type==="textarea"?"textarea":"input");
+ if(stepDef.type!=="textarea")el.type=stepDef.type;
+ el.placeholder=stepDef.placeholder;el.autocomplete="off";el.id="answer";
+ $("controls").appendChild(el);
+ let row=document.createElement("div");row.className="actions";
+ let b=document.createElement("button");b.className="btn primary";b.textContent=nextLabel;b.onclick=()=>{let v=el.value.trim();if(!v){el.focus();return;}data[stepDef.key]=v;bubble(v,"user");step++;ask();};
+ row.appendChild(b);$("controls").appendChild(row);el.focus();
+}
+function productFields(){
+ $("controls").innerHTML="";
+ let card=document.createElement("div");card.className="product-card";
+ let title=document.createElement("strong");title.textContent="المنتج رقم "+(data.products.length+1);card.appendChild(title);
+ let name=document.createElement("input");name.placeholder="اسم المنتج";name.value=currentProduct.name;card.appendChild(name);
+ let qty=document.createElement("input");qty.placeholder="الكمية";qty.type="number";qty.min="1";qty.value=currentProduct.qty;card.appendChild(qty);
+ $("controls").appendChild(card);
+ let row=document.createElement("div");row.className="actions";
+ let add=document.createElement("button");add.className="btn primary";add.textContent="إضافة المنتج";add.onclick=()=>{
+  if(!name.value.trim()||!qty.value||Number(qty.value)<1){bubble("اكتبي اسم المنتج والكمية بشكل صحيح.");return;}
+  currentProduct={name:name.value.trim(),qty:qty.value};data.products.push({...currentProduct});bubble(currentProduct.name+" — الكمية: "+currentProduct.qty,"user");currentProduct={name:"",qty:""};askMore();
+ };
+ row.appendChild(add);$("controls").appendChild(row);
+}
+function askMore(){
+ $("controls").innerHTML="<div class='small'>هل تريدين إضافة منتج آخر؟</div>";
+ let row=document.createElement("div");row.className="actions";
+ let yes=document.createElement("button");yes.className="btn primary";yes.textContent="نعم، أضيفي منتجاً";yes.onclick=()=>{bubble("نعم، منتج آخر","user");productFields();};
+ let no=document.createElement("button");no.className="btn secondary";no.textContent="لا، تابعي";no.onclick=()=>{bubble("لا، تابعي","user");askNotes();};
+ row.append(yes,no);$("controls").appendChild(row);
+}
+function askNotes(){
+ bubble("هل لديكِ ملاحظات إضافية؟ (اختياري)");
+ $("controls").innerHTML="";
+ let ta=document.createElement("textarea");ta.placeholder="مثلاً: وقت مناسب للتوصيل أو تفاصيل أخرى…";$("controls").appendChild(ta);
+ let b=document.createElement("button");b.className="btn primary";b.textContent="عرض ملخص الطلب";b.onclick=()=>{data.notes=ta.value.trim();if(data.notes)bubble(data.notes,"user");showSummary();};$("controls").appendChild(b);
+}
+function ask(){
+ progress(step+1);
+ if(step<steps.length){bubble(steps[step].q);field(steps[step]);return;}
+ bubble("ما المنتج الذي ترغبين بطلبه؟ اكتبي اسمه والكمية.");productFields();
+}
+function makeSummary(){
+ let lines=["🛍️ طلب جديد","الاسم: "+data.name,"الهاتف: "+data.phone,"المحافظة/المنطقة: "+data.province,"العنوان: "+data.address,"","المنتجات:"];
+ data.products.forEach((p,i)=>lines.push((i+1)+". "+p.name+" — الكمية: "+p.qty));
+ if(data.notes)lines.push("","ملاحظات: "+data.notes);
+ lines.push("","تم إعداد الطلب من صفحة «طلبك بسهولة».");
+ return lines.join("\n");
+}
+function showSummary(){
+ progress(8);bubble("اكتمل طلبكِ 🌷 راجعي الملخص، ثم اضغطي «نسخ الطلب» وأرسليه لنا في محادثة إنستغرام.");
+ $("controls").innerHTML="";
+ let s=document.createElement("div");s.className="summary";s.textContent=makeSummary();$("controls").appendChild(s);
+ let b=document.createElement("button");b.className="btn primary";b.textContent="نسخ الطلب";b.onclick=async()=>{
+  let txt=makeSummary();
+  try{await navigator.clipboard.writeText(txt);b.textContent="تم النسخ ✓";bubble("تم نسخ الطلب. ارجعي إلى إنستغرام والصقيه في المحادثة 💛");}
+  catch(e){let t=document.createElement("textarea");t.value=txt;$("controls").appendChild(t);t.select();try{document.execCommand("copy");b.textContent="تم النسخ ✓";bubble("تم نسخ الطلب. ارجعي إلى إنستغرام والصقيه 💛");}catch(_){bubble("حددي نص الملخص واضغطي نسخ، ثم الصقيه في إنستغرام.");}}
+ };
+ let restart=document.createElement("button");restart.className="btn secondary";restart.textContent="بدء طلب جديد";restart.onclick=()=>location.reload();
+ let row=document.createElement("div");row.className="actions";row.append(b,restart);$("controls").appendChild(row);
+}
+$("start").onclick=()=>{bubble("لنبدأ 🌷","user");step=0;ask();};
+</script>
+</body>
+</html>
